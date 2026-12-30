@@ -88,10 +88,16 @@ async function onDecoded(decodedText){
   await stopCamera();
   const code=String(decodedText||'').trim();
   status('Đã quét được mã: '+code+'\nĐang gửi kết quả về trang quản lý...','ok');
-  if(window.opener && !window.opener.closed){
-    window.opener.postMessage({type:'THUVIEN_QR_SCAN',code:code},'*');
-    status('Đã gửi mã về trang quản lý. Bạn có thể đóng cửa sổ này.','ok');
-  }else{
+  if(window.parent && window.parent !== window){
+  window.parent.postMessage({
+    type:'THUVIEN_QR_SCAN',
+    code:code
+  }, '*');
+
+  status('Đã gửi mã về trang quản lý.','ok');
+} else {
+  status('Trang này đang mở độc lập; chưa có cửa sổ quản lý để nhận kết quả.','ok');
+}else{
     status('Mã đã quét: '+code+'\nTrang này đang mở độc lập; chưa có cửa sổ quản lý để nhận kết quả.','ok');
   }
   handling=false;
