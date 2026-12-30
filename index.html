@@ -97,9 +97,7 @@ async function onDecoded(decodedText){
   status('Đã gửi mã về trang quản lý.','ok');
 } else {
   status('Trang này đang mở độc lập; chưa có cửa sổ quản lý để nhận kết quả.','ok');
-}else{
-    status('Mã đã quét: '+code+'\nTrang này đang mở độc lập; chưa có cửa sổ quản lý để nhận kết quả.','ok');
-  }
+}
   handling=false;
 }
 document.getElementById('loadBtn').addEventListener('click',loadCameras);
