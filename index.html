@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quét mã QR – Thư viện Mũi Né 1</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:20px;font-family:Arial,sans-serif;background:#f3f6fa;color:#1f2937}
+  main{max-width:720px;margin:0 auto;background:#fff;border:1px solid #dbe3ec;border-radius:14px;padding:20px}
+  h1{font-size:22px;margin:0 0 8px}
+  p{color:#64748b;line-height:1.5}
+  select,button{font-size:15px;padding:11px;border-radius:8px}
+  select{width:100%;border:1px solid #cbd5e1;background:#fff;margin:6px 0 10px}
+  button{border:0;background:#1769aa;color:#fff;font-weight:600;margin:5px 5px 5px 0;cursor:pointer}
+  button.secondary{background:#475569}
+  #reader{width:100%;max-width:520px;margin:16px auto;min-height:220px}
+  .status{padding:12px;border-radius:8px;background:#eef4fa;white-space:pre-wrap;margin-top:12px}
+  .ok{background:#e8f5e9;color:#166534}
+  .err{background:#fef2f2;color:#991b1b}
+  .small{font-size:13px;color:#64748b}
+</style>
+</head>
+<body>
+<main>
+  <h1>QUÉT MÃ QR – THƯ VIỆN TRƯỜNG TIỂU HỌC MŨI NÉ 1</h1>
+  <p>Chọn Webcam USB, bật camera và đưa mã QR vào khung hình. Kết quả sẽ gửi về trang quản lý thư viện nếu trang này được mở từ hệ thống.</p>
+  <label for="cameraSelect"><b>Chọn camera</b></label>
+  <select id="cameraSelect"><option value="">Nhấn “Tải danh sách camera”</option></select>
+  <div>
+    <button class="secondary" id="loadBtn">Tải danh sách camera</button>
+    <button id="startBtn">Bật camera</button>
+    <button class="secondary" id="stopBtn">Tắt camera</button>
+  </div>
+  <div id="reader"></div>
+  <div id="status" class="status">Chưa bật camera.</div>
+  <p class="small">Lần đầu sử dụng, Chrome sẽ hỏi quyền truy cập camera. Chọn “Cho phép”.</p>
+</main>
+<script>
+let qrScanner = null;
+let cameraList = [];
+let handling = false;
+const select = document.getElementById('cameraSelect');
+const statusBox = document.getElementById('status');
+function status(message, kind=''){statusBox.textContent=message;statusBox.className='status '+kind;}
+async function loadCameras(){
+  try{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      throw new Error('Trình duyệt không hỗ trợ camera hoặc trang chưa chạy bằng HTTPS.');
+    }
+    // Permission prompt is triggered by the user's click on this button.
+    const stream=await navigator.mediaDevices.getUserMedia({video:true});
+    stream.getTracks().forEach(t=>t.stop());
+    cameraList=await Html5Qrcode.getCameras();
+    select.innerHTML='';
+    if(!cameraList.length){select.innerHTML='<option value="">Không tìm thấy camera</option>';status('Không tìm thấy camera. Kiểm tra kết nối webcam.','err');return;}
+    cameraList.forEach((cam,i)=>{
+      const option=document.createElement('option');
+      option.value=cam.id;
+      option.textContent=cam.label || `Camera ${i+1}`;
+      select.appendChild(option);
+    });
+    const usb=cameraList.find(c=>/usb|webcam|external/i.test(c.label||''));
+    if(usb)select.value=usb.id;
+    status(`Đã tìm thấy ${cameraList.length} camera. Chọn thiết bị cần dùng.`);
+  }catch(e){status('Không lấy được danh sách camera: '+(e.message||e),'err');}
+}
+async function stopCamera(){
+  if(qrScanner){
+    try{if(qrScanner.isScanning)await qrScanner.stop();await qrScanner.clear();}catch(e){}
+    qrScanner=null;
+  }
+}
+async function startCamera(){
+  if(!select.value){await loadCameras();}
+  if(!select.value)return;
+  await stopCamera();
+  try{
+    qrScanner=new Html5Qrcode('reader');
+    await qrScanner.start(select.value,{fps:10,qrbox:{width:250,height:250}},onDecoded,()=>{});
+    status('Camera đang bật. Đưa mã QR vào khung hình.');
+  }catch(e){qrScanner=null;status('Không bật được camera: '+(e.message||e),'err');}
+}
+async function onDecoded(decodedText){
+  if(handling)return;
+  handling=true;
+  await stopCamera();
+  const code=String(decodedText||'').trim();
+  status('Đã quét được mã: '+code+'\nĐang gửi kết quả về trang quản lý...','ok');
+  if(window.opener && !window.opener.closed){
+    window.opener.postMessage({type:'THUVIEN_QR_SCAN',code:code},'*');
+    status('Đã gửi mã về trang quản lý. Bạn có thể đóng cửa sổ này.','ok');
+  }else{
+    status('Mã đã quét: '+code+'\nTrang này đang mở độc lập; chưa có cửa sổ quản lý để nhận kết quả.','ok');
+  }
+  handling=false;
+}
+document.getElementById('loadBtn').addEventListener('click',loadCameras);
+document.getElementById('startBtn').addEventListener('click',startCamera);
+document.getElementById('stopBtn').addEventListener('click',async()=>{await stopCamera();status('Đã tắt camera.');});
+</script>
+</body>
+</html>
